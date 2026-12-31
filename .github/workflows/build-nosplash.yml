@@ -1,0 +1,49 @@
+name: build nosplash apk
+
+on:
+  push:
+    branches: [nosplash]
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v6
+
+      - name: Android Build Setup
+        uses: ./.github/composite-actions/android-runner-setup
+
+      - name: Setup Android SDK
+        uses: android-actions/setup-android@v3
+        with:
+          packages: 'platform-tools'
+
+      - name: enable corepack
+        run: corepack enable
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v6
+        with:
+          node-version: '24'
+
+      - name: Create env file
+        run: |
+          cp .env.example .env
+          printf '\nAPPSTORE=false\nTRACKING=false\nIOSSTORE=false\nREVENUECAT_GOOGLE=\nREVENUECAT_STRIPE=\nLOCKHASH=\nMAESTRO=\n' >> .env
+
+      - name: Install dependencies
+        run: yarn install && yarn build
+
+      - name: python fixHTTP
+        run: python ./scripts/fixHTTP.py
+
+      - name: Gradle build
+        run: cd android && chmod +x gradlew && ./gradlew assembleRelease -PreactNativeArchitectures=arm64-v8a
+
+      - name: Upload APK
+        uses: actions/upload-artifact@v7
+        with:
+          name: apm-nosplash-arm64
+          path: android/app/build/outputs/apk/release/*.apk

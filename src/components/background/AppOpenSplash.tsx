@@ -110,19 +110,8 @@ const AppOpenSplash = ({ setIsSplashReady }: Props) => {
 };
 
 export default function AppOpenSplashView(p: Props) {
-  const pressingCount = React.useRef(0);
-  const { TwoWayAlert } = useAlert();
-
-  return (
-    <Pressable
-      onPress={() => {
-        pressingCount.current++;
-        if (pressingCount.current > 5) {
-          TwoWayAlert('Reset', 'Are you sure to reset the app?', clearStorage);
-        }
-      }}
-    >
-      <AppOpenSplash {...p} />
-    </Pressable>
-  );
+  React.useEffect(() => {
+    p.setIsSplashReady(true);
+  }, []);
+  return <View />;
 }
