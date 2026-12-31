@@ -40,6 +40,9 @@ jobs:
         run: python ./scripts/fixHTTP.py
 
       - name: Gradle build
+        env:
+          SENTRY_DISABLE_AUTO_UPLOAD: 'true'
+          SENTRY_ALLOW_FAILURE: 'true'
         run: cd android && chmod +x gradlew && ./gradlew assembleRelease -PreactNativeArchitectures=arm64-v8a
 
       - name: Upload APK
