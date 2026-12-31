@@ -29,9 +29,21 @@ jobs:
           node-version: '24'
 
       - name: Create env file
+        env:
+          GITHUB_KEY: ${{ secrets.OAUTH_GH_KEY }}
+          GITHUB_SECRET: ${{ secrets.OAUTH_GH_SECRET }}
         run: |
           cp .env.example .env
-          printf '\nAPPSTORE=false\nTRACKING=false\nIOSSTORE=false\nREVENUECAT_GOOGLE=\nREVENUECAT_STRIPE=\nLOCKHASH=\nMAESTRO=\n' >> .env
+          python3 - <<'EOF'
+          import os, re
+          s = open('.env').read()
+          for k in ('GITHUB_KEY', 'GITHUB_SECRET'):
+              v = os.environ.get(k, '')
+              if v:
+                  s = re.sub(rf'^{k}=.*$', f'{k}={v}', s, flags=re.M)
+          s += '\nAPPSTORE=false\nTRACKING=false\nIOSSTORE=false\nREVENUECAT_GOOGLE=\nREVENUECAT_STRIPE=\nLOCKHASH=\nMAESTRO=\n'
+          open('.env', 'w').write(s)
+          EOF
 
       - name: Install dependencies
         run: yarn install && yarn build
