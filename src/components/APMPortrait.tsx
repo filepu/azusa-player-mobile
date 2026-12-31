@@ -55,6 +55,8 @@ export const APMDrawer = ({
         backBehavior={gestureMode ? 'none' : undefined}
         screenOptions={{
           drawerType: 'slide',
+          swipeEdgeWidth: 100,
+          swipeMinDistance: 20,
           drawerStyle: {
             borderTopRightRadius: 0,
             borderBottomRightRadius: 0,
