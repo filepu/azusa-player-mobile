@@ -46,9 +46,27 @@ jobs:
           SENTRY_DISABLE_AUTO_UPLOAD: 'true'
           SENTRY_ALLOW_FAILURE: 'true'
 
+      - name: Collect source map
+        run: |
+          mkdir -p ios/build/maps
+          i=0
+          find "$HOME/Library/Developer/Xcode/DerivedData" "$PWD/ios" \
+               -name "main.jsbundle.map" -type f 2>/dev/null | while read -r f; do
+            i=$((i+1))
+            cp "$f" "ios/build/maps/map-$i.jsbundle.map" && echo "copied: $f"
+          done
+          ls -la ios/build/maps/ || true
+
       - name: Upload IPA
         uses: actions/upload-artifact@v7
         with:
           name: APM-ipa-pkce-fix-${{ matrix.runner }}
           path: ios/build/APM.ipa
           if-no-files-found: error
+
+      - name: Upload source map
+        uses: actions/upload-artifact@v7
+        with:
+          name: APM-sourcemap-${{ matrix.runner }}
+          path: ios/build/maps/
+          if-no-files-found: warn
