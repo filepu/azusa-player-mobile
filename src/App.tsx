@@ -64,10 +64,8 @@ const useSplash = (duration = 1000) => {
 export default function App(appProps: NoxComponent.AppProps) {
   startupMark('app_first_render');
   const { vip } = useSetupVIP();
-  const isSplashReady = useSplash(
-    __DEV__ || appProps.intentData || vip ? 1 : 2500,
-  );
-  const [isSplashAnimReady, setIsSplashAnimReady] = React.useState(vip);
+  const isSplashReady = useSplash(1);
+  const [isSplashAnimReady, setIsSplashAnimReady] = React.useState(true);
   const isPlayerReady = useSetupPlayer({ ...appProps, vip });
   const isLandscape = useIsLandscape();
   const PIPMode = useStore(appStore, state => state.pipMode);
