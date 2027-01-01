@@ -1,7 +1,7 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
 import LRUCache from 'lru-cache';
 import RNFetchBlob from 'react-native-blob-util';
-import TrackPlayer, { State } from 'react-native-track-player';
+import TrackPlayer from 'react-native-track-player';
 
 import { ffmpegToMP3, probeMetadata } from './ffmpeg/ffmpeg';
 import { addDownloadProgress, setFetchProgress } from '@stores/appStore';
@@ -34,33 +34,6 @@ interface SaveCacheMedia {
 }
 
 export const noxCacheKey = (song: NoxMedia.Song) => `${song.bvid}|${song.id}`;
-
-const asFileUri = (p: string) => (p.startsWith('file://') ? p : `file://${p}`);
-
-/**
- * iOS: some Bilibili CDNs answer with a wrong Content-Type, so AVPlayer fails
- * the item (ios_track_unplayable / ios_failed_to_load_resource) and the player
- * stays in the error state. Once the cached mp3 for that song exists, swap the
- * active track over to it instead of leaving the player stuck.
- */
-const maybeReloadCachedTrack = async (
-  song: NoxMedia.Song,
-  cachedPath: string,
-) => {
-  const playbackState = await TrackPlayer.getPlaybackState();
-  if (playbackState.state !== State.Error) return false;
-  const currentTrack = await TrackPlayer.getActiveTrack();
-  const activeSong = currentTrack?.song as NoxMedia.Song | undefined;
-  if (!currentTrack || activeSong?.id !== song.id) return false;
-  const cachedUri = asFileUri(cachedPath);
-  if (currentTrack.url === cachedUri) return false;
-  logger.warn(
-    `iOS playback error of ${song.parsedName} (${playbackState.error.code}). loading cached mp3...`,
-  );
-  await TrackPlayer.load({ ...currentTrack, url: cachedUri });
-  TPPlay();
-  return true;
-};
 
 // TODO: use this! Don't let functioanl programming get over you!
 class NoxMediaCache {
@@ -143,6 +116,7 @@ class NoxMediaCache {
       logger.warn('[Cache] failed to download to an actual path!');
       return;
     }
+    this.cache.set(noxCacheKey(song), finalPath);
     addDownloadProgress(song, 100);
     const probedResults = await probeMetadata(finalPath);
     if (parseInt(probedResults?.duration ?? '') < 1) {
@@ -153,17 +127,18 @@ class NoxMediaCache {
     await parseR128Gain(finalPath);
     if (isIOS) {
       finalPath = await ffmpegToMP3({ fspath: finalPath });
-      // Publish only the transcoded file: the raw .m4s is exactly what AVPlayer
-      // rejects, so caching it early would make the error handler reload it in
-      // a loop.
-      if (!(await validateFile(finalPath))) {
-        logger.warn('[Cache] iOS transcode produced no file, skip caching.');
-        return;
+      this.cache.set(noxCacheKey(song), finalPath);
+      const playbackState = await TrackPlayer.getPlaybackState();
+      // eslint-disable-next-line @typescript-eslint/ban-ts-comment
+      // @ts-expect-error
+      if (playbackState.error?.code === 'ios_failed_to_load_resource') {
+        logger.warn(
+          `iOS m4s playback error of ${song.parsedName}. loading cached mp3...`,
+        );
+        const currentTrack = await TrackPlayer.getActiveTrack();
+        await TrackPlayer.load({ ...currentTrack, url: finalPath });
+        TPPlay();
       }
-    }
-    this.cache.set(noxCacheKey(song), finalPath);
-    if (isIOS) {
-      await maybeReloadCachedTrack(song, finalPath);
     }
     this.dumpCache();
     return finalPath;
