@@ -25,7 +25,13 @@ const expoAuth = async (config: Config) => {
     throw new Error(JSON.stringify(authState));
   }
   const accessTokenState = await exchangeCodeAsync(
-    { code: authState.params.code, ...config },
+    {
+      code: authState.params.code,
+      ...config,
+      // expo-auth-session enables PKCE by default; GitHub requires the
+      // matching code_verifier when exchanging an authorization code.
+      extraParams: { code_verifier: authReq.codeVerifier ?? '' },
+    },
     config.serviceConfiguration,
   );
   return accessTokenState.accessToken;
