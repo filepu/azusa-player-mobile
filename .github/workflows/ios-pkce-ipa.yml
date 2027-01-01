@@ -5,7 +5,24 @@ on:
 
 jobs:
   build:
-    runs-on: xcode-27
+    # Two labels give two independent chances of getting a macOS runner: the
+    # hosted macOS pool is shared and frequently saturated ("The job was not
+    # acquired by Runner of type hosted even after multiple attempts").
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 90
+    permissions:
+      contents: read
+    strategy:
+      fail-fast: false
+      matrix:
+        runner: [xcode-27, macos-26]
+    env:
+      # This fork has no real Sentry project, so `ios/sentry.properties` is
+      # empty. sentry-xcode.sh would try to upload sourcemaps, fail, print
+      # `error: sentry-cli - ...` and exit 1 -- which Xcode treats as a fatal
+      # build error in a Release build. Skip the upload entirely.
+      SENTRY_DISABLE_AUTO_UPLOAD: 'true'
+      SENTRY_ALLOW_FAILURE: 'true'
     steps:
       - name: Checkout
         uses: actions/checkout@v6
@@ -25,10 +42,13 @@ jobs:
 
       - name: Build IPA
         uses: ./.github/composite-actions/build-ipa
+        env:
+          SENTRY_DISABLE_AUTO_UPLOAD: 'true'
+          SENTRY_ALLOW_FAILURE: 'true'
 
       - name: Upload IPA
         uses: actions/upload-artifact@v7
         with:
-          name: APM-ipa-pkce-fix
+          name: APM-ipa-pkce-fix-${{ matrix.runner }}
           path: ios/build/APM.ipa
           if-no-files-found: error
