@@ -140,6 +140,27 @@ interface FFMpeg2MP3 {
   song?: NoxMedia.Song;
   unlink?: boolean;
 }
+
+/**
+ * Run an ffmpeg command and surface its failure reason in the log.
+ * NOTE: every path in a command must be quoted: on iOS react-native-blob-util
+ * writes its temp files under ".../Library/Application Support/...", which
+ * contains a space, so an unquoted path gets split into extra arguments.
+ */
+const execFFmpeg = async (command: string) => {
+  const session = await FFmpegKit.execute(command);
+  const returnCode = await session.getReturnCode();
+  if (returnCode?.isValueError()) {
+    const output = await session.getOutput();
+    logger.warn(
+      `[ffmpeg] command failed (${returnCode.getValue()}): ${command} :: ${(
+        output ?? ''
+      ).slice(-400)}`,
+    );
+  }
+  return session;
+};
+
 export const ffmpegToMP3 = async ({
   fspath,
   song,
@@ -154,20 +175,20 @@ export const ffmpegToMP3 = async ({
         .fetch('GET', song.cover)
         .catch(e => console.warn(e))
     )?.path();
-    const command = `-i '${fspath}' -vn -ab 256k -id3v2_version 3 -metadata title='${song.name.replaceAll("'", '')}' -metadata artist='${song.singer}' -metadata album='${song.album?.replaceAll("'", '') ?? ''}' ${fspath}.mp3`;
+    const command = `-i '${fspath}' -vn -ab 256k -id3v2_version 3 -metadata title='${song.name.replaceAll("'", '')}' -metadata artist='${song.singer}' -metadata album='${song.album?.replaceAll("'", '') ?? ''}' '${fspath}.mp3'`;
     logger.debug(`[ffmpeg] ffmpeg to mp3 command: ${command}`);
-    await FFmpegKit.execute(command);
+    await execFFmpeg(command);
     if (coverArt) {
       logger.debug(`[ffmpeg] additionally inserting cover art...`);
-      await FFmpegKit.execute(
-        `-i '${fspath}.mp3' -i '${coverArt}' -map 0:a -map 1:0 -c copy ${fspath}.2.mp3`,
+      await execFFmpeg(
+        `-i '${fspath}.mp3' -i '${coverArt}' -map 0:a -map 1:0 -c copy '${fspath}.2.mp3'`,
       );
       RNFetchBlob.fs.unlink(`${fspath}.mp3`).catch();
       RNFetchBlob.fs.unlink(coverArt).catch();
       return `${fspath}.2.mp3`;
     }
   } else {
-    await FFmpegKit.execute(`-i '${fspath}' -vn -ab 256k ${fspath}.mp3`);
+    await execFFmpeg(`-i '${fspath}' -vn -ab 256k '${fspath}.mp3'`);
   }
   if (unlink) {
     RNFetchBlob.fs.unlink(fspath).catch();
@@ -177,9 +198,7 @@ export const ffmpegToMP3 = async ({
 
 export const ffmpegToMP4 = async (fspath: string) => {
   try {
-    await FFmpegKit.execute(
-      `-i '${fspath}' -c:v libx264 -c:a copy ${fspath}.mp4`,
-    );
+    await execFFmpeg(`-i '${fspath}' -c:v libx264 -c:a copy '${fspath}.mp4'`);
     RNFetchBlob.fs.unlink(fspath).catch();
     return `${fspath}.mp4`;
   } catch (e) {
