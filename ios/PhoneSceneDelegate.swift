@@ -13,6 +13,25 @@ class PhoneSceneDelegate: UIResponder, UIWindowSceneDelegate {
     
     let rootViewController = UIViewController()
     rootViewController.view.addSubview(appRootView)
+    // appRootView keeps the frame it was created with (UIWindow(frame:
+    // UIScreen.main.bounds), which is always portrait on iPad) unless it is
+    // constrained to the scene window; otherwise landscape leaves the right
+    // part of the screen uncovered and clips the bottom.
+    appRootView.translatesAutoresizingMaskIntoConstraints = false
+    NSLayoutConstraint.activate([
+      appRootView.leadingAnchor.constraint(
+        equalTo: rootViewController.view.leadingAnchor
+      ),
+      appRootView.trailingAnchor.constraint(
+        equalTo: rootViewController.view.trailingAnchor
+      ),
+      appRootView.topAnchor.constraint(
+        equalTo: rootViewController.view.topAnchor
+      ),
+      appRootView.bottomAnchor.constraint(
+        equalTo: rootViewController.view.bottomAnchor
+      ),
+    ])
 
     let window = UIWindow(windowScene: windowScene)
     window.rootViewController = rootViewController
