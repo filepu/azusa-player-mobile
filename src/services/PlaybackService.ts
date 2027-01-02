@@ -24,7 +24,6 @@ import { useNoxSetting } from '@stores/useApp';
 import { appStartupInit } from '@hooks/useSetupPlayer';
 import { playFromMediaId, playFromSearch } from '@hooks/usePlayback.migrate';
 import { isAndroid, isIOS } from '@utils/RNUtils';
-import NoxCache from '@utils/Cache';
 import { increasePlaybackCount } from '@utils/db/sqlStorage';
 import { TPSeek, TPPlay } from '@stores/RNObserverStore';
 import APMWidgetModule from '@specs/NativeWidgetModule';
@@ -109,23 +108,6 @@ export async function additionalPlaybackService({
     if (event.state === State.Error) {
       const currTime = Date.now();
       const track = await TrackPlayer.getActiveTrack();
-      // iOS: AVPlayer rejects some Bilibili CDN responses (wrong Content-Type ->
-      // ios_track_unplayable). If a cached mp3 for this song already exists,
-      // play that instead of sitting in the error state forever.
-      const activeSong = track?.song as NoxMedia.Song | undefined;
-      if (isIOS && track && activeSong) {
-        const cachedPath = await NoxCache.noxMediaCache?.loadCacheMedia(
-          activeSong,
-        );
-        if (cachedPath && track.url !== cachedPath) {
-          logger.warn(
-            `[Playback] iOS playback error (${event.error.code}); loading cached media of ${activeSong.parsedName}`,
-          );
-          await TrackPlayer.load({ ...track, url: cachedPath });
-          TPPlay();
-          return;
-        }
-      }
       if (
         currTime - track?.urlRefreshTimeStamp > 3600000 &&
         track?.urlRefreshTimeStamp - refetchThrottleGuard > 10000
